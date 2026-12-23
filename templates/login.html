@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-side">
+      <div>
+        <div class="hero-badge" style="margin-bottom:14px;">
+          <span class="pulse-dot"></span> Resident &amp; Admin Portal
+        </div>
+        <h2>Welcome Back to AquaWatch</h2>
+        <p>
+          Sign in using your registered mobile number and password to report water problems,
+          view your history, or manage ward records as an administrator.
+        </p>
+        <ul class="auth-perks">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Auto-filled complaint forms with your ward info
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Track pending, in-progress, and resolved issues
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Admins can manage water tests &amp; update statuses
+          </li>
+        </ul>
+      </div>
+
+      <div class="demo-box">
+        <strong>Quick Demo Accounts (click to fill):</strong>
+        <div class="demo-creds">
+          <button type="button" class="demo-fill-btn" data-mobile="9000000001" data-password="Admin@123">
+            <strong>Admin:</strong> 9000000001 &nbsp;|&nbsp; Admin@123
+          </button>
+          <button type="button" class="demo-fill-btn" data-mobile="9876543210" data-password="Water@123">
+            <strong>Resident:</strong> 9876543210 &nbsp;|&nbsp; Water@123
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-form-panel">
+      <h1>Sign In</h1>
+      <p class="sub">Enter your registered mobile number and password.</p>
+
+      <form method="POST" action="{{ url_for('login') }}" id="loginForm" novalidate>
+        <input type="hidden" name="next" value="{{ next_url }}" />
+
+        <div class="form-group mb-2">
+          <label for="mobile" class="form-label">Mobile Number <span class="req">*</span></label>
+          <input
+            type="tel"
+            id="mobile"
+            name="mobile"
+            class="form-control"
+            placeholder="e.g. 9876543210"
+            maxlength="10"
+            value="{{ form_data.get('mobile', '') }}"
+            required
+          />
+          <span class="field-error" id="mobileError"></span>
+        </div>
+
+        <div class="form-group mb-2">
+          <label for="password" class="form-label">Password <span class="req">*</span></label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="form-control"
+            placeholder="Enter your password"
+            required
+          />
+          <span class="field-error" id="passwordError"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:8px;">
+          Sign In to Portal
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        New resident? <a href="{{ url_for('register') }}" class="fw-bold">Create a free account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll(".demo-fill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("mobile").value = btn.dataset.mobile;
+      document.getElementById("password").value = btn.dataset.password;
+      window.AquaApp.toast("Demo credentials filled! Click Sign In to continue.", "info");
+    });
+  });
+
+  document.getElementById("loginForm").addEventListener("submit", (e) => {
+    const mobile = document.getElementById("mobile").value.trim();
+    const password = document.getElementById("password").value;
+    let valid = true;
+    document.getElementById("mobileError").textContent = "";
+    document.getElementById("passwordError").textContent = "";
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      document.getElementById("mobileError").textContent = "Enter a valid 10-digit mobile number.";
+      valid = false;
+    }
+    if (!password) {
+      document.getElementById("passwordError").textContent = "Password is required.";
+      valid = false;
+    }
+    if (!valid) e.preventDefault();
+  });
+</script>
+{% endblock %}
