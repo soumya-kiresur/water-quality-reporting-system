@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% block title %}Home Dashboard — Water Quality Reporting System{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="hero-badge">
+        <span class="pulse-dot"></span>
+        Live Village &amp; Ward Drinking Water Portal
+      </div>
+      <h1>
+        Water Quality <span class="accent">Reporting System</span> for Village or Ward
+      </h1>
+      <p class="hero-desc">
+        Check verified lab test results for pH and TDS across local water sources, report unsafe
+        drinking water issues immediately, and track ward complaint resolutions in real time.
+      </p>
+      <div class="hero-actions">
+        <a href="{{ url_for('new_complaint') }}" class="btn btn-white btn-lg">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          Report Water Problem
+        </a>
+        <a href="{{ url_for('reports') }}" class="btn btn-glass btn-lg">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          Check Test Results
+        </a>
+      </div>
+      <div class="hero-standards">
+        <span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          BIS IS 10500 Safe Limits
+        </span>
+        <span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Duplicate Complaint Prevention
+        </span>
+        <span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Transparent Status Tracking
+        </span>
+      </div>
+    </div>
+
+    <div class="hero-panel">
+      <div class="hero-panel-header">
+        <span>Live Monitoring Snapshot</span>
+        <span style="color:#6ee7b7;">&#9679; Active</span>
+      </div>
+      <div class="hero-stat-grid">
+        <div class="hero-stat">
+          <div class="hero-stat-val">{{ stats.total_villages }}</div>
+          <div class="hero-stat-lbl">Villages &amp; Wards</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val">{{ stats.total_tests }}</div>
+          <div class="hero-stat-lbl">Water Lab Tests</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val">{{ stats.avg_ph }}</div>
+          <div class="hero-stat-lbl">Average pH Level</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val">{{ stats.avg_tds|int }}</div>
+          <div class="hero-stat-lbl">Avg TDS (mg/L)</div>
+        </div>
+      </div>
+      <div class="hero-meter">
+        <div class="hero-meter-top">
+          <span>Safe Drinking Water Sources</span>
+          <span>{{ stats.safe_rate }}%</span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill" style="width: {{ stats.safe_rate }}%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <svg class="hero-wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,24 C240,56 480,0 720,24 C960,48 1200,4 1440,26 L1440,48 L0,48 Z" fill="#f0f9ff"/>
+  </svg>
+</section>
+
+<div class="container">
+  {% if db_error %}
+    <div class="alert alert-warning mt-3" role="alert">
+      <div>
+        <strong>Database Setup Required:</strong> Could not connect to SQLite ({{ db_error }}).
+        Check the database path, run <code>database/init_db.py</code>
+        (or <code>python database/init_db.py</code>), and refresh this page.
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Dashboard KPI Cards -->
+<section class="section-overlap">
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Water Tests</span>
+          <span class="kpi-icon icon-blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value">{{ stats.total_tests }}</div>
+        <div class="kpi-meta">{{ stats.safe_tests }} Safe &bull; {{ stats.moderate_tests }} Moderate &bull; {{ stats.unsafe_tests }} Unsafe</div>
+      </div>
+
+      <div class="kpi-card kpi-green">
+        <div class="kpi-top">
+          <span class="kpi-label">Safe Water Rate</span>
+          <span class="kpi-icon icon-green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value">{{ stats.safe_rate }}%</div>
+        <div class="kpi-meta">{{ stats.safe_tests }} of {{ stats.total_tests }} tested sources safe</div>
+      </div>
+
+      <div class="kpi-card kpi-amber">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Complaints</span>
+          <span class="kpi-icon icon-amber">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value">{{ stats.total_complaints }}</div>
+        <div class="kpi-meta">{{ stats.pending_complaints }} Pending &bull; {{ stats.in_progress_complaints }} In Progress</div>
+      </div>
+
+      <div class="kpi-card kpi-green">
+        <div class="kpi-top">
+          <span class="kpi-label">Resolved Issues</span>
+          <span class="kpi-icon icon-green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <polyline points="9 12 11 14 15 10"/>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value">{{ stats.resolved_complaints }}</div>
+        <div class="kpi-meta">{{ stats.resolution_rate }}% complaint resolution rate</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Charts Section -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-eyebrow">Live Analytics</span>
+        <h2 class="section-title">Water Quality &amp; Complaint Overview</h2>
+        <p class="section-sub">Hover over any chart segment or bar to inspect the latest figures.</p>
+      </div>
+      <a href="{{ url_for('reports') }}" class="btn btn-outline btn-sm">Explore All Reports &rarr;</a>
+    </div>
+
+    <div class="charts-grid-3">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Water Quality Status</h3>
+            <p class="card-subtitle">Classification of tested sources</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-box" style="height:220px;"><canvas id="homeStatusDonut"></canvas></div>
+          <div class="chart-legend" id="homeStatusLegend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Recent pH Readings Trend</h3>
+            <p class="card-subtitle">Shaded green zone marks safe pH (6.5–8.5)</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-box" style="height:255px;"><canvas id="homePhTrend"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Complaint Progress</h3>
+            <p class="card-subtitle">Status of resident submissions</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-box" style="height:220px;"><canvas id="homeComplaintDonut"></canvas></div>
+          <div class="chart-legend" id="homeComplaintLegend"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Drinking Water Quality Standards -->
+<section class="section" style="padding-top:8px;">
+  <div class="container">
+    <div class="info-strip">
+      <div class="info-tile info-tile-safe">
+        <span class="kpi-icon icon-green">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <div>
+          <h4>Safe Drinking Water</h4>
+          <p><strong>pH: 6.5 – 8.5</strong> and <strong>TDS &le; 500 mg/L</strong>. Suitable for regular drinking and cooking per BIS IS 10500.</p>
+        </div>
+      </div>
+      <div class="info-tile info-tile-mod">
+        <span class="kpi-icon icon-amber">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </span>
+        <div>
+          <h4>Moderate / Caution</h4>
+          <p><strong>pH 6.0–6.5 or 8.5–9.0</strong> or <strong>TDS 501–1000 mg/L</strong>. Boiling or basic filtration advised before consumption.</p>
+        </div>
+      </div>
+      <div class="info-tile info-tile-unsafe">
+        <span class="kpi-icon icon-red">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <div>
+          <h4>Unsafe — Action Needed</h4>
+          <p><strong>pH &lt; 6.0 or &gt; 9.0</strong> or <strong>TDS &gt; 1000 mg/L</strong>. Avoid direct consumption and submit a ward complaint.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Village / Ward Coverage Directory -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-eyebrow">Community Coverage</span>
+        <h2 class="section-title">Monitored Villages &amp; Wards</h2>
+        <p class="section-sub">Local water infrastructure details, average water readings, and open complaints per zone.</p>
+      </div>
+    </div>
+
+    {% if stats.villages %}
+      <div class="village-grid">
+        {% for v in stats.villages %}
+          <article class="village-card">
+            <div class="village-head">
+              <div>
+                <h3 style="font-size:1.05rem;">{{ v.name }}</h3>
+                <div class="text-sm text-muted">{{ v.primary_source }}</div>
+              </div>
+              <span class="ward-tag">{{ v.ward_number }}</span>
+            </div>
+            <p class="village-desc">{{ v.description or 'Regular municipal and panchayat water testing active.' }}</p>
+            <div class="village-stats">
+              <div>
+                <div class="vstat-num">{{ v.test_count }}</div>
+                <div class="vstat-lbl">Tests</div>
+              </div>
+              <div>
+                <div class="vstat-num">{{ v.avg_ph if v.avg_ph else '—' }}</div>
+                <div class="vstat-lbl">Avg pH</div>
+              </div>
+              <div>
+                <div class="vstat-num" style="{% if v.open_complaints > 0 %}color:#b45309;{% else %}color:#047857;{% endif %}">
+                  {{ v.open_complaints }}
+                </div>
+                <div class="vstat-lbl">Open Issues</div>
+              </div>
+            </div>
+            <div class="village-footer">
+              <span>Officer: <strong>{{ v.officer_name }}</strong></span>
+              <a href="{{ url_for('reports') }}?village={{ v.name|urlencode }}" class="fw-bold">View Tests &rarr;</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card empty-state">
+        <h4>No village/ward records yet</h4>
+        <p>Import <code>database/seed.sql</code> to load sample village and ward information.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Recent Activity Split -->
+<section class="section">
+  <div class="container two-col">
+    <!-- Recent Water Reports -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Latest Water Test Results</h3>
+          <p class="card-subtitle">Most recently uploaded lab samples</p>
+        </div>
+        <a href="{{ url_for('reports') }}" class="btn btn-outline btn-sm">View All</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" style="min-width:480px;">
+          <thead>
+            <tr>
+              <th>Location / Village</th>
+              <th>pH</th>
+              <th>TDS</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recent_reports %}
+              <tr>
+                <td>
+                  <div class="fw-bold" style="color:var(--slate-900);">{{ r.village_ward }}</div>
+                  <div class="text-sm text-muted">{{ r.location }}</div>
+                </td>
+                <td><span class="metric-chip">{{ r.ph_value }}</span></td>
+                <td><span class="metric-chip">{{ r.tds_value }} <small class="text-muted">mg/L</small></span></td>
+                <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="empty-state">No water reports recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Complaints -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Recent Resident Complaints</h3>
+          <p class="card-subtitle">Latest unsafe water reports submitted</p>
+        </div>
+        <a href="{{ url_for('complaints') }}" class="btn btn-outline btn-sm">Track All</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" style="min-width:480px;">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Problem &amp; Ward</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in recent_complaints %}
+              <tr>
+                <td><span class="code-badge">{{ c.complaint_code }}</span></td>
+                <td>
+                  <div class="fw-bold" style="color:var(--slate-900);">{{ c.water_problem }}</div>
+                  <div class="text-sm text-muted">{{ c.village_ward }}</div>
+                </td>
+                <td class="text-sm">{{ c.created_at[:10] }}</td>
+                <td><span class="badge badge-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="empty-state">No complaints submitted yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.HOME_STATS = {{ stats|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+{% endblock %}

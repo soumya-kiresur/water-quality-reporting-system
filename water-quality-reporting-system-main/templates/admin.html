@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <div>
+      <div class="breadcrumb"><a href="{{ url_for('index') }}">Home</a> / Admin Dashboard</div>
+      <h1>Admin Control Dashboard</h1>
+      <p>Manage water quality lab records, update resident complaint statuses, add villages/wards, and monitor resolution metrics.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-white" id="openAddReportBtn">+ Add Water Test</button>
+      <button type="button" class="btn btn-glass" id="openAddVillageBtn">+ Add Village / Ward</button>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  {% if db_error %}
+    <div class="alert alert-warning mb-3">Database unavailable: {{ db_error }}</div>
+  {% endif %}
+
+  <!-- Admin KPIs -->
+  <div class="kpi-grid kpi-grid-5 mb-3">
+    <div class="kpi-card kpi-blue">
+      <span class="kpi-label">Water Tests</span>
+      <div class="kpi-value" id="admTotalTests">{{ stats.total_tests|default(0) }}</div>
+      <div class="kpi-meta"><span id="admSafeRate">{{ stats.safe_rate|default(0) }}%</span> Safe</div>
+    </div>
+    <div class="kpi-card kpi-red">
+      <span class="kpi-label">Unsafe Tests</span>
+      <div class="kpi-value" id="admUnsafeTests">{{ stats.unsafe_tests|default(0) }}</div>
+      <div class="kpi-meta">Need attention</div>
+    </div>
+    <div class="kpi-card kpi-amber">
+      <span class="kpi-label">Pending Complaints</span>
+      <div class="kpi-value" id="admPending">{{ stats.pending_complaints|default(0) }}</div>
+      <div class="kpi-meta">Awaiting action</div>
+    </div>
+    <div class="kpi-card kpi-blue">
+      <span class="kpi-label">In Progress</span>
+      <div class="kpi-value" id="admInProgress">{{ stats.in_progress_complaints|default(0) }}</div>
+      <div class="kpi-meta">Active repairs</div>
+    </div>
+    <div class="kpi-card kpi-green">
+      <span class="kpi-label">Resolved</span>
+      <div class="kpi-value" id="admResolved">{{ stats.resolved_complaints|default(0) }}</div>
+      <div class="kpi-meta"><span id="admResRate">{{ stats.resolution_rate|default(0) }}%</span> closed</div>
+    </div>
+  </div>
+
+  <!-- Admin Analytics Charts -->
+  <div class="charts-grid mb-3">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Complaints by Problem Category</h3>
+          <p class="card-subtitle">Most common water issues reported by residents</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="adminProblemBar"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Complaint Status Breakdown</h3>
+          <p class="card-subtitle">Live distribution synced with database updates</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box" style="height:230px;"><canvas id="adminComplaintDonut"></canvas></div>
+        <div class="chart-legend" id="adminComplaintLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace Tabs -->
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="tabComplaints">
+      Manage Complaints <span class="tab-count" id="tabCountComplaints">{{ complaints|length }}</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="tabReports">
+      Water Quality Reports <span class="tab-count" id="tabCountReports">{{ reports|length }}</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="tabVillages">
+      Villages &amp; Wards <span class="tab-count" id="tabCountVillages">{{ villages|length }}</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="tabUsers">
+      Registered Residents <span class="tab-count">{{ users|length }}</span>
+    </button>
+  </div>
+
+  <!-- Tab 1: Manage Complaints -->
+  <section id="tabComplaints" class="tab-panel active">
+    <div class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="admCmpSearch" class="form-control" placeholder="Search complaint ID, resident, village..." />
+          </div>
+          <select id="admCmpStatusFilter" class="form-control" style="max-width:170px;">
+            <option value="all">All Statuses</option>
+            {% for st in complaint_statuses %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <a href="{{ url_for('api_export_complaints') }}" class="btn btn-outline btn-sm">Export CSV</a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Complaint ID</th>
+              <th>Resident &amp; Contact</th>
+              <th>Village / Location</th>
+              <th>Problem</th>
+              <th>Date</th>
+              <th>Update Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admComplaintsBody">
+            {% for c in complaints %}
+              <tr data-id="{{ c.id }}">
+                <td><span class="code-badge">{{ c.complaint_code }}</span></td>
+                <td>
+                  <div class="fw-bold" style="color:var(--slate-900);">{{ c.resident_name }}</div>
+                  <div class="text-sm text-muted">{{ c.mobile or '—' }}</div>
+                </td>
+                <td>
+                  <div class="fw-bold">{{ c.village_ward }}</div>
+                  <div class="text-sm text-muted">{{ c.location }}</div>
+                </td>
+                <td>{{ c.water_problem }}</td>
+                <td>{{ c.created_at[:10] }}</td>
+                <td>
+                  <select class="status-select adm-status-select" data-id="{{ c.id }}" aria-label="Status for {{ c.complaint_code }}">
+                    {% for st in complaint_statuses %}
+                      <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <button type="button" class="btn btn-outline btn-sm adm-edit-cmp-btn" data-id="{{ c.id }}">Notes</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm adm-del-cmp-btn" data-id="{{ c.id }}" data-code="{{ c.complaint_code }}">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="empty-state">No complaints available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Manage Water Quality Reports -->
+  <section id="tabReports" class="tab-panel">
+    <div class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="admRptSearch" class="form-control" placeholder="Search report code, village, location..." />
+          </div>
+          <select id="admRptStatusFilter" class="form-control" style="max-width:160px;">
+            <option value="all">All Statuses</option>
+            <option value="Safe">Safe</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Unsafe">Unsafe</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <a href="{{ url_for('api_export_reports') }}" class="btn btn-outline btn-sm">Export CSV</a>
+          <button type="button" class="btn btn-success btn-sm" id="addReportBtnInline">+ Add Test Record</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Report ID</th>
+              <th>Village / Ward</th>
+              <th>Location &amp; Source</th>
+              <th>pH</th>
+              <th>TDS (mg/L)</th>
+              <th>Status</th>
+              <th>Testing Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admReportsBody">
+            {% for r in reports %}
+              <tr data-id="{{ r.id }}">
+                <td><span class="code-badge">{{ r.report_code }}</span></td>
+                <td class="fw-bold" style="color:var(--slate-900);">{{ r.village_ward }}</td>
+                <td>
+                  <div>{{ r.location }}</div>
+                  <div class="text-sm text-muted">{{ r.water_source }}</div>
+                </td>
+                <td class="metric-chip">{{ r.ph_value }}</td>
+                <td class="metric-chip">{{ r.tds_value }}</td>
+                <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+                <td>{{ r.testing_date }}</td>
+                <td>
+                  <div class="actions-cell">
+                    <button type="button" class="btn btn-outline btn-sm adm-edit-rpt-btn" data-id="{{ r.id }}">Edit</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm adm-del-rpt-btn" data-id="{{ r.id }}" data-code="{{ r.report_code }}">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="8" class="empty-state">No water test records yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Villages & Wards -->
+  <section id="tabVillages" class="tab-panel">
+    <div class="card">
+      <div class="toolbar">
+        <h3 class="card-title">Village / Ward Directory</h3>
+        <button type="button" class="btn btn-primary btn-sm" id="addVillageBtnInline">+ Add Village / Ward</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ward #</th>
+              <th>Village / Ward Name</th>
+              <th>Population</th>
+              <th>Primary Source</th>
+              <th>Water Officer</th>
+              <th>Tests / Open Issues</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admVillagesBody">
+            {% for v in villages %}
+              <tr>
+                <td><span class="ward-tag">{{ v.ward_number }}</span></td>
+                <td class="fw-bold" style="color:var(--slate-900);">{{ v.name }}</td>
+                <td>{{ "{:,}".format(v.population) }}</td>
+                <td>{{ v.primary_source }}</td>
+                <td>
+                  <div>{{ v.officer_name }}</div>
+                  <div class="text-sm text-muted">{{ v.contact_number or '—' }}</div>
+                </td>
+                <td>{{ v.test_count }} tests &bull; <strong>{{ v.open_complaints }}</strong> open</td>
+                <td>
+                  <button type="button" class="btn btn-danger-outline btn-sm adm-del-vlg-btn" data-id="{{ v.id }}" data-name="{{ v.name }}">Delete</button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="empty-state">No villages configured yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Registered Users -->
+  <section id="tabUsers" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Registered Residents &amp; Administrators</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Village / Ward</th>
+              <th>Mobile</th>
+              <th>Role</th>
+              <th>Complaints Filed</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+              <tr>
+                <td class="fw-bold" style="color:var(--slate-900);">{{ u.full_name }}</td>
+                <td>{{ u.village_ward }}</td>
+                <td>{{ u.mobile }}</td>
+                <td><span class="badge badge-{{ u.role }}">{{ u.role|title }}</span></td>
+                <td>{{ u.complaint_count }}</td>
+                <td>{{ u.created_at[:10] }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Add / Edit Water Quality Report Modal -->
+<div class="modal-overlay" id="reportFormModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="reportModalTitle">Add Water Quality Test Record</h3>
+      <button type="button" class="alert-close" data-close-modal="reportFormModal">&times;</button>
+    </div>
+    <form id="adminReportForm">
+      <input type="hidden" id="rpt_id" />
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="rpt_village_ward" class="form-label">Village / Ward <span class="req">*</span></label>
+            <input type="text" id="rpt_village_ward" list="admVillageDatalist" class="form-control" required />
+            <datalist id="admVillageDatalist">
+              {% for v in villages %}
+                <option value="{{ v.name }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="rpt_water_source" class="form-label">Water Source</label>
+            <select id="rpt_water_source" class="form-control">
+              {% for s in water_sources %}
+                <option value="{{ s }}">{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="rpt_location" class="form-label">Specific Location <span class="req">*</span></label>
+            <input type="text" id="rpt_location" class="form-control" placeholder="e.g. Primary School Handpump #2" required />
+          </div>
+          <div class="form-group">
+            <label for="rpt_ph_value" class="form-label">pH Value (0–14) <span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" max="14" id="rpt_ph_value" class="form-control" placeholder="e.g. 7.20" required />
+          </div>
+          <div class="form-group">
+            <label for="rpt_tds_value" class="form-label">TDS Value (mg/L) <span class="req">*</span></label>
+            <input type="number" min="0" max="10000" id="rpt_tds_value" class="form-control" placeholder="e.g. 320" required />
+          </div>
+          <div class="form-group">
+            <label for="rpt_turbidity" class="form-label">Turbidity (NTU)</label>
+            <input type="number" step="0.01" min="0" max="500" id="rpt_turbidity" class="form-control" placeholder="Optional e.g. 1.2" />
+          </div>
+          <div class="form-group">
+            <label for="rpt_testing_date" class="form-label">Testing Date <span class="req">*</span></label>
+            <input type="date" id="rpt_testing_date" class="form-control" value="{{ today }}" required />
+          </div>
+          <div class="form-group full">
+            <div class="status-preview">
+              <span>Auto-calculated BIS IS 10500 Status:</span>
+              <span id="liveStatusBadge" class="badge badge-safe">Enter pH &amp; TDS</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rpt_status" class="form-label">Quality Status</label>
+            <select id="rpt_status" class="form-control">
+              <option value="Safe">Safe</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Unsafe">Unsafe</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rpt_tested_by" class="form-label">Tested By</label>
+            <input type="text" id="rpt_tested_by" class="form-control" value="District Water Testing Lab" />
+          </div>
+          <div class="form-group full">
+            <label for="rpt_remarks" class="form-label">Lab Remarks</label>
+            <textarea id="rpt_remarks" class="form-control" style="min-height:80px;" placeholder="Observations or recommended treatment..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="reportFormModal">Cancel</button>
+        <button type="submit" class="btn btn-success" id="saveReportBtn">Save Water Report</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Complaint Resolution Notes Modal -->
+<div class="modal-overlay" id="complaintNotesModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3>Update Complaint Status &amp; Remarks</h3>
+        <div class="text-sm text-muted" id="cnCode"></div>
+      </div>
+      <button type="button" class="alert-close" data-close-modal="complaintNotesModal">&times;</button>
+    </div>
+    <form id="adminComplaintForm">
+      <input type="hidden" id="cn_id" />
+      <div class="modal-body">
+        <div class="detail-grid" id="cnSummary"></div>
+        <div class="form-group mb-2">
+          <label for="cn_status" class="form-label">Status</label>
+          <select id="cn_status" class="form-control">
+            {% for st in complaint_statuses %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="cn_remarks" class="form-label">Officer / Resolution Remarks</label>
+          <textarea id="cn_remarks" class="form-control" placeholder="Add field inspection updates or resolution notes visible to residents..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="complaintNotesModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Village Modal -->
+<div class="modal-overlay" id="villageFormModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Village / Ward</h3>
+      <button type="button" class="alert-close" data-close-modal="villageFormModal">&times;</button>
+    </div>
+    <form id="adminVillageForm">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="vlg_name" class="form-label">Village / Ward Name <span class="req">*</span></label>
+            <input type="text" id="vlg_name" class="form-control" placeholder="e.g. Ward 6 - Lotus Park" required />
+          </div>
+          <div class="form-group">
+            <label for="vlg_ward_number" class="form-label">Ward / GP Code <span class="req">*</span></label>
+            <input type="text" id="vlg_ward_number" class="form-control" placeholder="e.g. Ward 06" required />
+          </div>
+          <div class="form-group">
+            <label for="vlg_population" class="form-label">Estimated Population</label>
+            <input type="number" min="0" id="vlg_population" class="form-control" placeholder="e.g. 2500" />
+          </div>
+          <div class="form-group">
+            <label for="vlg_contact" class="form-label">Officer Contact</label>
+            <input type="tel" id="vlg_contact" class="form-control" placeholder="e.g. 9440011229" />
+          </div>
+          <div class="form-group">
+            <label for="vlg_officer" class="form-label">Water Officer Name</label>
+            <input type="text" id="vlg_officer" class="form-control" placeholder="e.g. Mr. Kiran Rao" />
+          </div>
+          <div class="form-group">
+            <label for="vlg_source" class="form-label">Primary Water Source</label>
+            <input type="text" id="vlg_source" class="form-control" placeholder="e.g. Overhead Tank & Borewells" />
+          </div>
+          <div class="form-group full">
+            <label for="vlg_desc" class="form-label">Description</label>
+            <textarea id="vlg_desc" class="form-control" style="min-height:80px;" placeholder="Brief summary of water infrastructure..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="villageFormModal">Cancel</button>
+        <button type="submit" class="btn btn-success">Add Village / Ward</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.ADMIN_INIT = {
+    stats: {{ stats|tojson }},
+    reports: {{ reports|tojson }},
+    complaints: {{ complaints|tojson }},
+    villages: {{ villages|tojson }},
+    today: {{ today|default('')|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

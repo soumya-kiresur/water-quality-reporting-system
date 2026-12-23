@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Water Quality Reporting System{% endblock %} | AquaWatch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <!-- Sticky Responsive Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="{{ url_for('index') }}" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            <path d="M9.5 14.5a3.5 3.5 0 0 0 5 0"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">AquaWatch</span>
+          <span class="brand-sub">Village &amp; Ward Water Portal</span>
+        </span>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul class="nav-links">
+          <li>
+            <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+              Home
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+              Water Reports
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('new_complaint') }}" class="nav-link {% if request.endpoint == 'new_complaint' %}active{% endif %}">
+              Report Issue
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('complaints') }}" class="nav-link {% if request.endpoint == 'complaints' %}active{% endif %}">
+              Complaints
+            </a>
+          </li>
+          {% if user and user.role == 'admin' %}
+          <li>
+            <a href="{{ url_for('admin_dashboard') }}" class="nav-link nav-admin {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
+              Admin Dashboard
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        {% if user %}
+          <div class="user-chip" title="{{ user.full_name }} ({{ user.village_ward }})">
+            <span class="user-avatar">{{ user.full_name[:1]|upper }}</span>
+            <span>{{ user.full_name.split(' ')[0] }}</span>
+            {% if user.role == 'admin' %}
+              <span class="role-pill">Admin</span>
+            {% endif %}
+          </div>
+          <a href="{{ url_for('logout') }}" class="btn btn-ghost btn-sm">Logout</a>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn btn-outline btn-sm">Login</a>
+          <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Register</a>
+        {% endif %}
+      </div>
+
+      <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Dropdown Menu -->
+  <div class="mobile-menu" id="mobileMenu">
+    <ul class="nav-links">
+      <li><a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a></li>
+      <li><a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">Water Quality Reports</a></li>
+      <li><a href="{{ url_for('new_complaint') }}" class="nav-link {% if request.endpoint == 'new_complaint' %}active{% endif %}">Submit Complaint</a></li>
+      <li><a href="{{ url_for('complaints') }}" class="nav-link {% if request.endpoint == 'complaints' %}active{% endif %}">Complaint Reports</a></li>
+      {% if user and user.role == 'admin' %}
+        <li><a href="{{ url_for('admin_dashboard') }}" class="nav-link nav-admin {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">Admin Dashboard</a></li>
+      {% endif %}
+    </ul>
+    <div class="mobile-actions">
+      {% if user %}
+        <div class="text-sm fw-bold">Signed in as {{ user.full_name }} ({{ user.role|title }})</div>
+        <a href="{{ url_for('logout') }}" class="btn btn-ghost">Logout</a>
+      {% else %}
+        <a href="{{ url_for('login') }}" class="btn btn-outline">Login (Resident / Admin)</a>
+        <a href="{{ url_for('register') }}" class="btn btn-primary">Resident Registration</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Main Content -->
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container alert-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category in ['success','error','warning','info'] else 'info' }}" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4 style="font-size:1.05rem;">AquaWatch — Water Quality Reporting System</h4>
+          <p>
+            A community portal empowering villagers and ward residents to monitor drinking water
+            test results, report unsafe supply problems, and track resolution transparently.
+          </p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="{{ url_for('index') }}">Home Dashboard</a></li>
+            <li><a href="{{ url_for('reports') }}">Water Quality Reports</a></li>
+            <li><a href="{{ url_for('new_complaint') }}">Report Water Issue</a></li>
+            <li><a href="{{ url_for('complaints') }}">Track Complaints</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Safe Drinking Limits</h4>
+          <ul>
+            <li>pH Safe Range: <strong>6.5 – 8.5</strong></li>
+            <li>Desirable TDS: <strong>&le; 500 mg/L</strong></li>
+            <li>Max Permissible TDS: <strong>1000 mg/L</strong></li>
+            <li>Standard: <strong>BIS IS 10500</strong></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Helpline &amp; Admin</h4>
+          <ul>
+            <li>Water Emergency: <strong>1800-112-244</strong></li>
+            <li>Lab Desk: <strong>Mon–Sat, 9 AM – 5 PM</strong></li>
+            <li><a href="{{ url_for('login') }}">Admin &amp; Resident Login</a></li>
+            <li><a href="{{ url_for('register') }}">New Resident Sign Up</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; {{ current_year }} Water Quality Reporting System for Village or Ward.</span>
+        <span>Built with HTML, CSS, JavaScript, Python Flask &amp; SQLite</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Reusable Confirmation Modal -->
+  <div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Confirm Action</h3>
+        <button type="button" class="alert-close" data-close-modal="confirmModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage">Are you sure you want to proceed?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

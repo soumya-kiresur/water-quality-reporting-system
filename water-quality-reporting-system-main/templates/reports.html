@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Water Quality Reports{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <div>
+      <div class="breadcrumb"><a href="{{ url_for('index') }}">Home</a> / Water Quality Reports</div>
+      <h1>Water Quality Test Reports</h1>
+      <p>Inspect laboratory pH, TDS, turbidity, and BIS IS 10500 safety status across villages and wards.</p>
+    </div>
+    <div class="page-header-actions" style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a href="{{ url_for('api_export_reports') }}" id="exportReportsBtn" class="btn btn-glass">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </a>
+      <button type="button" class="btn btn-white" onclick="window.print()">Print Report</button>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  {% if db_error %}
+    <div class="alert alert-warning mb-3">Database unavailable: {{ db_error }}</div>
+  {% endif %}
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid mb-3">
+    <div class="kpi-card kpi-blue">
+      <span class="kpi-label">Total Tested Samples</span>
+      <div class="kpi-value" id="rptTotal">{{ stats.total_tests }}</div>
+      <div class="kpi-meta">Avg pH: <strong>{{ stats.avg_ph }}</strong></div>
+    </div>
+    <div class="kpi-card kpi-green">
+      <span class="kpi-label">Safe Sources</span>
+      <div class="kpi-value" id="rptSafe">{{ stats.safe_tests }}</div>
+      <div class="kpi-meta">pH 6.5–8.5 &amp; TDS &le; 500</div>
+    </div>
+    <div class="kpi-card kpi-amber">
+      <span class="kpi-label">Moderate Quality</span>
+      <div class="kpi-value" id="rptModerate">{{ stats.moderate_tests }}</div>
+      <div class="kpi-meta">Boiling / filtration advised</div>
+    </div>
+    <div class="kpi-card kpi-red">
+      <span class="kpi-label">Unsafe Sources</span>
+      <div class="kpi-value" id="rptUnsafe">{{ stats.unsafe_tests }}</div>
+      <div class="kpi-meta">Immediate treatment required</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid mb-3">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Average TDS by Village / Ward (mg/L)</h3>
+          <p class="card-subtitle">Desirable drinking water limit is &le; 500 mg/L</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="reportsTdsBar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Safety Status Distribution</h3>
+          <p class="card-subtitle">Proportion of Safe, Moderate, and Unsafe water tests</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box" style="height:230px;"><canvas id="reportsStatusDonut"></canvas></div>
+        <div class="chart-legend" id="reportsStatusLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Searchable & Filterable Table -->
+  <div class="card">
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="rptSearch" class="form-control" placeholder="Search village, location, code, lab..." />
+        </div>
+
+        <select id="rptVillageFilter" class="form-control" style="max-width:210px;">
+          <option value="all">All Villages / Wards</option>
+          {% for v in villages %}
+            <option value="{{ v }}">{{ v }}</option>
+          {% endfor %}
+        </select>
+
+        <select id="rptStatusFilter" class="form-control" style="max-width:160px;">
+          <option value="all">All Statuses</option>
+          <option value="Safe">Safe</option>
+          <option value="Moderate">Moderate</option>
+          <option value="Unsafe">Unsafe</option>
+        </select>
+
+        <select id="rptSourceFilter" class="form-control" style="max-width:170px;">
+          <option value="all">All Sources</option>
+          {% for s in water_sources %}
+            <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <button type="button" id="rptResetBtn" class="btn btn-ghost btn-sm">Reset Filters</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Report ID</th>
+            <th>Village / Ward</th>
+            <th>Location &amp; Source</th>
+            <th>pH Value</th>
+            <th>TDS (mg/L)</th>
+            <th>Status</th>
+            <th>Testing Date</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="reportsTableBody">
+          {% for r in reports %}
+            <tr>
+              <td><span class="code-badge">{{ r.report_code }}</span></td>
+              <td class="fw-bold" style="color:var(--slate-900);">{{ r.village_ward }}</td>
+              <td>
+                <div>{{ r.location }}</div>
+                <div class="text-sm text-muted">{{ r.water_source }}</div>
+              </td>
+              <td>
+                <span class="metric-chip {% if r.ph_value < 6.0 or r.ph_value > 9.0 %}metric-bad{% elif r.ph_value < 6.5 or r.ph_value > 8.5 %}metric-warn{% endif %}">
+                  {{ r.ph_value }}
+                </span>
+              </td>
+              <td>
+                <span class="metric-chip {% if r.tds_value > 1000 %}metric-bad{% elif r.tds_value > 500 %}metric-warn{% endif %}">
+                  {{ r.tds_value }} mg/L
+                </span>
+              </td>
+              <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+              <td>{{ r.testing_date }}</td>
+              <td>
+                <button type="button" class="btn btn-outline btn-sm view-report-btn" data-id="{{ r.id }}">View</button>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="8" class="empty-state">
+                <h4>No water quality reports found</h4>
+                <p>Records added by ward administrators will appear here.</p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer">
+      <span id="rptCountLabel">Showing {{ reports|length }} record(s)</span>
+      <span>Standards: Safe pH 6.5–8.5 &bull; Safe TDS &le; 500 mg/L</span>
+    </div>
+  </div>
+</div>
+
+<!-- Report Detail Modal -->
+<div class="modal-overlay" id="reportDetailModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3 id="rdTitle">Water Test Report</h3>
+        <div class="text-sm text-muted" id="rdCode"></div>
+      </div>
+      <button type="button" class="alert-close" data-close-modal="reportDetailModal">&times;</button>
+    </div>
+    <div class="modal-body" id="rdBody"></div>
+    <div class="modal-footer">
+      <a href="{{ url_for('new_complaint') }}" class="btn btn-outline">Report Issue Here</a>
+      <button type="button" class="btn btn-primary" data-close-modal="reportDetailModal">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.REPORTS_DATA = {{ reports|tojson }};
+  window.REPORTS_STATS = {{ stats|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endblock %}

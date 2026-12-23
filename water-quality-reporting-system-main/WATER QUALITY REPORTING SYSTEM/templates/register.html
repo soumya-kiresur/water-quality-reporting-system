@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Resident Registration{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-side">
+      <div>
+        <div class="hero-badge" style="margin-bottom:14px;">
+          <span class="pulse-dot"></span> Citizen Sign Up
+        </div>
+        <h2>Join Your Village Water Network</h2>
+        <p>
+          Register in under a minute to report unsafe water sources, receive faster updates on
+          ward complaints, and help keep your community healthy.
+        </p>
+        <ul class="auth-perks">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Secure password encryption
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            One-click access to local water test reports
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Free community service for every household
+          </li>
+        </ul>
+      </div>
+      <div class="demo-box">
+        <strong>Already have an account?</strong>
+        <p style="color:#e0f2fe; font-size:0.82rem;">Sign in directly with your registered 10-digit mobile number.</p>
+      </div>
+    </div>
+
+    <div class="auth-form-panel">
+      <h1>Resident Registration</h1>
+      <p class="sub">Fill in your details to create your citizen account.</p>
+
+      <form method="POST" action="{{ url_for('register') }}" id="registerForm" novalidate>
+        <div class="form-group mb-2">
+          <label for="full_name" class="form-label">Resident Name <span class="req">*</span></label>
+          <input
+            type="text"
+            id="full_name"
+            name="full_name"
+            class="form-control {% if errors.get('full_name') %}is-invalid{% endif %}"
+            placeholder="e.g. Kavita Sharma"
+            value="{{ form_data.get('full_name', '') }}"
+            required
+          />
+          <span class="field-error" id="err_full_name">{{ errors.get('full_name', '') }}</span>
+        </div>
+
+        <div class="form-group mb-2">
+          <label for="village_ward" class="form-label">Village / Ward Name <span class="req">*</span></label>
+          <input
+            type="text"
+            id="village_ward"
+            name="village_ward"
+            list="villageOptions"
+            class="form-control {% if errors.get('village_ward') %}is-invalid{% endif %}"
+            placeholder="Select or type your village/ward"
+            value="{{ form_data.get('village_ward', '') }}"
+            required
+          />
+          <datalist id="villageOptions">
+            {% for v in villages %}
+              <option value="{{ v }}"></option>
+            {% endfor %}
+          </datalist>
+          <span class="field-error" id="err_village_ward">{{ errors.get('village_ward', '') }}</span>
+        </div>
+
+        <div class="form-group mb-2">
+          <label for="mobile" class="form-label">Mobile Number <span class="req">*</span></label>
+          <input
+            type="tel"
+            id="mobile"
+            name="mobile"
+            class="form-control {% if errors.get('mobile') %}is-invalid{% endif %}"
+            placeholder="10-digit mobile number"
+            maxlength="10"
+            value="{{ form_data.get('mobile', '') }}"
+            required
+          />
+          <span class="field-error" id="err_mobile">{{ errors.get('mobile', '') }}</span>
+        </div>
+
+        <div class="form-grid mb-2">
+          <div class="form-group">
+            <label for="password" class="form-label">Password <span class="req">*</span></label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              class="form-control {% if errors.get('password') %}is-invalid{% endif %}"
+              placeholder="Min. 6 characters"
+              required
+            />
+            <span class="field-error" id="err_password">{{ errors.get('password', '') }}</span>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm_password" class="form-label">Confirm Password <span class="req">*</span></label>
+            <input
+              type="password"
+              id="confirm_password"
+              name="confirm_password"
+              class="form-control {% if errors.get('confirm_password') %}is-invalid{% endif %}"
+              placeholder="Re-enter password"
+              required
+            />
+            <span class="field-error" id="err_confirm_password">{{ errors.get('confirm_password', '') }}</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg" style="width:100%; margin-top:8px;">
+          Create Resident Account
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        Already registered? <a href="{{ url_for('login') }}" class="fw-bold">Sign in here</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("registerForm").addEventListener("submit", (e) => {
+    const name = document.getElementById("full_name").value.trim();
+    const village = document.getElementById("village_ward").value.trim();
+    const mobile = document.getElementById("mobile").value.trim();
+    const pw = document.getElementById("password").value;
+    const cpw = document.getElementById("confirm_password").value;
+
+    const setErr = (id, msg) => {
+      document.getElementById("err_" + id).textContent = msg;
+      document.getElementById(id).classList.toggle("is-invalid", Boolean(msg));
+    };
+
+    let ok = true;
+    setErr("full_name", name.length < 2 ? "Please enter your full name." : "");
+    if (name.length < 2) ok = false;
+
+    setErr("village_ward", village.length < 2 ? "Please select or enter your village/ward." : "");
+    if (village.length < 2) ok = false;
+
+    setErr("mobile", !/^[6-9]\d{9}$/.test(mobile) ? "Enter a valid 10-digit mobile number starting with 6-9." : "");
+    if (!/^[6-9]\d{9}$/.test(mobile)) ok = false;
+
+    setErr("password", pw.length < 6 ? "Password must be at least 6 characters." : "");
+    if (pw.length < 6) ok = false;
+
+    setErr("confirm_password", pw !== cpw ? "Passwords do not match." : "");
+    if (pw !== cpw) ok = false;
+
+    if (!ok) e.preventDefault();
+  });
+</script>
+{% endblock %}
